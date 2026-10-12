@@ -2,7 +2,7 @@
 import pandas as pd
 from pathlib import Path
 
-file_path = Path("Data/Raw/sepsis_event_log.csv")
+file_path = Path(__file__).resolve().parent / "Data" / "Raw" / "sepsis_event_log.csv"
 
 df = pd.read_csv(file_path)
 
