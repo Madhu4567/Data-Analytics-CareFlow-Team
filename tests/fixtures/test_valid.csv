@@ -1,0 +1,6 @@
+case_id,activity,timestamp,resource,status
+PATIENT-001,ER Triage,2024-05-01T08:00:00Z,Nurse Davis,completed
+PATIENT-001,Blood Sample,2024-05-01T08:30:00Z,Lab Tech Clark,completed
+PATIENT-001,Consultation,2024-05-01T09:15:00Z,Dr. Evans,completed
+PATIENT-002,ER Triage,2024-05-01T08:45:00Z,Nurse Davis,completed
+PATIENT-002,X-Ray,2024-05-01T09:30:00Z,Dr. Evans,completed

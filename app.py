@@ -16,19 +16,25 @@ from src.data_loader import (
     filter_event_log,
     get_synthetic_demo_data,
 )
+<<<<<<< HEAD
 from src.process_mining import (
     is_pm4py_available,
     discover_directly_follows_graph,
     generate_dfg_dot_string,
     get_common_patient_pathways,
 )
+=======
+>>>>>>> b79358d (CareFlow Day 1-3: Streamlit dashboard, CSV validation, metrics overview, data explorer)
 from src.components import (
     render_header,
     render_kpi_cards,
     render_exclusion_notice,
     render_activity_frequency_chart,
     render_coming_soon,
+<<<<<<< HEAD
     render_dfg_metrics,
+=======
+>>>>>>> b79358d (CareFlow Day 1-3: Streamlit dashboard, CSV validation, metrics overview, data explorer)
 )
 
 # Application Configuration
@@ -253,6 +259,7 @@ def main():
             else:
                 st.info("No activities match current filters.")
 
+<<<<<<< HEAD
         st.markdown("---")
         st.subheader("📋 Hospital Event Data Preview")
         st.caption(
@@ -265,6 +272,8 @@ def main():
             height=300,
         )
 
+=======
+>>>>>>> b79358d (CareFlow Day 1-3: Streamlit dashboard, CSV validation, metrics overview, data explorer)
     elif page == "🔍 Data Explorer":
         st.subheader("Event Log Explorer")
         st.caption(
@@ -316,6 +325,7 @@ def main():
                 st.success("✅ Zero records excluded. All event records satisfied schema and quality checks.")
 
     elif page == "🗺️ Patient Journey":
+<<<<<<< HEAD
         st.subheader("🗺️ Patient Journey & Process Discovery")
         st.caption(
             f"Process discovery model based on **{len(filtered_df):,}** events across "
@@ -390,6 +400,14 @@ def main():
         else:
             st.info(f"No clinical pathway sequences detected ({pathway_err or 'Insufficient trace data'}).")
 
+=======
+        render_coming_soon(
+            page_name="Patient Journey & Process Map",
+            expected_milestone="Days 7–9",
+            description="Interactive PM4Py process discovery, directly-follows graphs (DFG), and patient transition pathways.",
+        )
+
+>>>>>>> b79358d (CareFlow Day 1-3: Streamlit dashboard, CSV validation, metrics overview, data explorer)
     elif page == "⏱️ Bottleneck Analysis":
         render_coming_soon(
             page_name="Bottleneck Analysis",
