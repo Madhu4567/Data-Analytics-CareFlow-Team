@@ -1,0 +1,20 @@
+CARE FLOW - DATA QUALITY DECISIONS
+==================================
+
+1. Original dataset
+Rows: 15214
+Columns: 32
+
+2. Missing Case_ID
+Affected records: 24
+Decision: Preserve records in a separate investigation report. Do not assign artificial Case_ID values without evidence.
+
+3. Exact duplicate
+Duplicate rows: 7160 and 7161
+Decision: Keep pending investigation; do not delete automatically.
+
+4. Timestamps
+Invalid timestamps: 0
+
+5. Missing clinical values
+Missing values vary by column. Investigate their meaning before imputation or removal; do not fill all missing values blindly.
