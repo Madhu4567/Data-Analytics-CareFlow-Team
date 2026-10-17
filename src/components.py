@@ -162,22 +162,25 @@ def render_header(source_name: str, source_type: str = "default"):
     )
 
 
-def render_kpi_cards(metrics: Dict[str, int], total_unfiltered: Optional[Dict[str, int]] = None):
-    """Render the 3 core healthcare process mining KPI cards."""
-    col1, col2, col3 = st.columns(3)
+def render_kpi_cards(metrics: Dict[str, Any], total_unfiltered: Optional[Dict[str, Any]] = None):
+    """Render the 4 core healthcare process mining KPI cards."""
+    col1, col2, col3, col4 = st.columns(4)
 
     patient_val = f"{metrics['total_patient_journeys']:,}"
     events_val = f"{metrics['total_events']:,}"
     act_val = f"{metrics['unique_activities']:,}"
+    duration_val = str(metrics.get("avg_journey_duration", "0.0 hrs"))
 
     sub1 = "Unique patient pathways (case_id)"
     sub2 = "Total recorded clinical events"
-    sub3 = "Distinct clinical procedures / states"
+    sub3 = "Distinct clinical procedures"
+    sub4 = "Avg elapsed time (start to end)"
 
     if total_unfiltered and total_unfiltered.get("total_events", 0) > metrics["total_events"]:
         sub1 = f"Filtered from {total_unfiltered['total_patient_journeys']:,} total"
         sub2 = f"Filtered from {total_unfiltered['total_events']:,} total"
         sub3 = f"Filtered from {total_unfiltered['unique_activities']:,} total"
+        sub4 = f"Filtered (Total: {total_unfiltered.get('avg_journey_duration', '0.0 hrs')})"
 
     with col1:
         st.markdown(
@@ -210,6 +213,18 @@ def render_kpi_cards(metrics: Dict[str, int], total_unfiltered: Optional[Dict[st
                 <div class="kpi-title">Unique Activities</div>
                 <div class="kpi-value">{act_val}</div>
                 <div class="kpi-subtext">{sub3}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with col4:
+        st.markdown(
+            f"""
+            <div class="kpi-card" style="border-left-color: #f59e0b;">
+                <div class="kpi-title">Avg Journey Duration</div>
+                <div class="kpi-value">{duration_val}</div>
+                <div class="kpi-subtext">{sub4}</div>
             </div>
             """,
             unsafe_allow_html=True,

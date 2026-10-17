@@ -260,6 +260,9 @@ def main():
                 st.info("No activities match current filters.")
 
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 15c3636 (CareFlow Days 4-6: Data-driven KPI cards with average journey duration, Plotly chart, and event preview table)
         st.markdown("---")
         st.subheader("📋 Hospital Event Data Preview")
         st.caption(
@@ -272,8 +275,11 @@ def main():
             height=300,
         )
 
+<<<<<<< HEAD
 =======
 >>>>>>> b79358d (CareFlow Day 1-3: Streamlit dashboard, CSV validation, metrics overview, data explorer)
+=======
+>>>>>>> 15c3636 (CareFlow Days 4-6: Data-driven KPI cards with average journey duration, Plotly chart, and event preview table)
     elif page == "🔍 Data Explorer":
         st.subheader("Event Log Explorer")
         st.caption(

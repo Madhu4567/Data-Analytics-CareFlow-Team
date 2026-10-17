@@ -30,6 +30,16 @@ def test_app_default_overview_page():
     assert len(at.warning) > 0
     assert "24 invalid record(s) excluded" in at.warning[0].value
 
+    # Verify all 4 KPI cards are rendered in markdown
+    markdown_text = " ".join([m.value for m in at.markdown])
+    assert "Total Patient Journeys" in markdown_text
+    assert "Total Events" in markdown_text
+    assert "Unique Activities" in markdown_text
+    assert "Avg Journey Duration" in markdown_text
+
+    # Verify activity breakdown and data preview tables are rendered
+    assert len(at.dataframe) >= 2
+
 
 def test_app_navigation_to_data_explorer():
     """Verify navigating to Data Explorer renders tabs and data table."""

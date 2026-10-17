@@ -164,10 +164,36 @@ def test_metrics_calculation():
     assert empty_metrics["total_patient_journeys"] == 0
     assert empty_metrics["total_events"] == 0
     assert empty_metrics["unique_activities"] == 0
+    assert empty_metrics["avg_journey_duration"] == "0.0 hrs"
+
+
+def test_journey_duration_calculation():
+    """Test 7: Verify journey duration calculation against manually calculated results."""
+    # Patient A: 10:00 to 12:00 = 2 hours (7200s)
+    # Patient B: 08:00 to 16:00 = 8 hours (28800s)
+    # Patient C: single event at 09:00 = 0 hours (0s)
+    # Average = (7200 + 28800 + 0) / 3 = 12000s = 3.33 hours -> "3.3 hrs"
+    manual_df = pd.DataFrame({
+        "case_id": ["Patient-A", "Patient-A", "Patient-B", "Patient-B", "Patient-C"],
+        "activity": ["Admission", "Discharge", "Admission", "Discharge", "Triage"],
+        "timestamp": pd.to_datetime([
+            "2024-01-01 10:00:00",
+            "2024-01-01 12:00:00",
+            "2024-01-01 08:00:00",
+            "2024-01-01 16:00:00",
+            "2024-01-01 09:00:00",
+        ], utc=True),
+    })
+    metrics = calculate_metrics(manual_df)
+    assert metrics["total_patient_journeys"] == 3
+    assert metrics["total_events"] == 5
+    assert metrics["unique_activities"] == 3
+    assert metrics["avg_journey_duration_seconds"] == pytest.approx(12000.0)
+    assert metrics["avg_journey_duration"] == "3.3 hrs"
 
 
 def test_hospital_events_csv_dataset():
-    """Test 7: Verify data/hospital_events.csv loads, validates, and handles the 24 null cases."""
+    """Test 8: Verify data/hospital_events.csv loads, validates, and calculates metrics."""
     hospital_csv_path = Path("data/hospital_events.csv")
     assert hospital_csv_path.exists(), "data/hospital_events.csv should exist"
 
@@ -179,8 +205,11 @@ def test_hospital_events_csv_dataset():
     assert stats["valid_rows"] == 15190
     assert stats["missing_case_id"] == 24
     assert stats["invalid_timestamp"] == 0
+    assert "duplicate_rows" in stats
 
     metrics = calculate_metrics(valid_df)
     assert metrics["total_events"] == 15190
     assert metrics["total_patient_journeys"] == 1049  # 1050 minus null case
     assert metrics["unique_activities"] == 16
+    assert "days" in metrics["avg_journey_duration"]
+    assert metrics["avg_journey_duration_seconds"] > 86400  # Multi-day average for sepsis patients
