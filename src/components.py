@@ -335,3 +335,16 @@ def render_coming_soon(page_name: str, expected_milestone: str, description: str
         """,
         unsafe_allow_html=True,
     )
+
+
+def render_dfg_metrics(dfg_results: Dict[str, Any]):
+    """Render summary metrics for the discovered process map."""
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        st.metric("Discovered Activities", len(dfg_results.get("activities", [])))
+    with c2:
+        st.metric("Discovered Transitions", f"{dfg_results.get('total_transitions', 0):,}")
+    with c3:
+        st.metric("Entry Points (Start)", len(dfg_results.get("start_activities", {})))
+    with c4:
+        st.metric("Exit Points (End)", len(dfg_results.get("end_activities", {})))

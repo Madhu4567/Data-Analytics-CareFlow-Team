@@ -57,17 +57,31 @@ def test_app_navigation_to_data_explorer():
     assert len(at.dataframe) >= 1
 
 
-def test_app_navigation_to_coming_soon_pages():
-    """Verify Patient Journey and Bottleneck Analysis display 'Coming soon'."""
+def test_app_navigation_to_patient_journey_page():
+    """Verify navigating to Patient Journey renders process map and clinical pathways."""
     at = AppTest.from_file(APP_PATH, default_timeout=15)
     at.run()
 
-    # Patient Journey
+    # Switch page to Patient Journey
     at.sidebar.radio[0].set_value("🗺️ Patient Journey")
     at.run()
     assert len(at.exception) == 0
-    markdown_texts = [m.value for m in at.markdown]
-    assert any("Patient Journey" in txt and "Days 7–9" in txt for txt in markdown_texts)
+
+    # Check that Patient Journey subheader and pathways are rendered
+    subheaders = [s.value for s in at.subheader]
+    assert any("Patient Journey" in txt for txt in subheaders)
+
+    # Check that sliders for process map are present
+    assert len(at.slider) >= 2
+
+    # Check that the common patient pathways table is rendered
+    assert len(at.dataframe) >= 1
+
+
+def test_app_navigation_to_bottleneck_coming_soon():
+    """Verify Bottleneck Analysis continues to display 'Coming soon' placeholder."""
+    at = AppTest.from_file(APP_PATH, default_timeout=15)
+    at.run()
 
     # Bottleneck Analysis
     at.sidebar.radio[0].set_value("⏱️ Bottleneck Analysis")
