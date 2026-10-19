@@ -16,12 +16,19 @@ from src.data_loader import (
     filter_event_log,
     get_synthetic_demo_data,
 )
+from src.process_mining import (
+    is_pm4py_available,
+    discover_directly_follows_graph,
+    generate_dfg_dot_string,
+    get_common_patient_pathways,
+)
 from src.components import (
     render_header,
     render_kpi_cards,
     render_exclusion_notice,
     render_activity_frequency_chart,
     render_coming_soon,
+    render_dfg_metrics,
 )
 
 # Application Configuration
@@ -309,11 +316,79 @@ def main():
                 st.success("✅ Zero records excluded. All event records satisfied schema and quality checks.")
 
     elif page == "🗺️ Patient Journey":
-        render_coming_soon(
-            page_name="Patient Journey & Process Map",
-            expected_milestone="Days 7–9",
-            description="Interactive PM4Py process discovery, directly-follows graphs (DFG), and patient transition pathways.",
+        st.subheader("🗺️ Patient Journey & Process Discovery")
+        st.caption(
+            f"Process discovery model based on **{len(filtered_df):,}** events across "
+            f"**{filtered_df['case_id'].nunique():,}** patient pathways."
         )
+
+        if not is_pm4py_available():
+            st.warning(
+                "⚠️ **PM4Py Integration Notice**: The PM4Py library is not installed or Member 2's "
+                "module is unavailable. Install `pm4py` to enable full automated process map discovery."
+            )
+
+        # Process Discovery Controls
+        col_ctrl1, col_ctrl2 = st.columns([1, 1])
+        with col_ctrl1:
+            min_count = st.slider(
+                "Transition Frequency Filter (Minimum Occurrences)",
+                min_value=1,
+                max_value=100,
+                value=5,
+                help="Filters out rare transition noise to highlight predominant clinical pathways.",
+            )
+        with col_ctrl2:
+            max_edges = st.slider(
+                "Maximum Transitions to Display",
+                min_value=5,
+                max_value=100,
+                value=40,
+                help="Limits the complexity of the rendered process map.",
+            )
+
+        # Discover Process Map using PM4Py / Member 2 module
+        with st.spinner("Discovering clinical process model..."):
+            dfg_success, dfg_err, dfg_results = discover_directly_follows_graph(filtered_df)
+
+        if dfg_success and dfg_results:
+            # Render Process Map Metrics
+            render_dfg_metrics(dfg_results)
+            st.markdown("---")
+
+            # Render Graphviz Process Map
+            st.markdown("#### 🔄 Directly-Follows Process Map (DFG)")
+            dot_code = generate_dfg_dot_string(
+                dfg=dfg_results["dfg"],
+                start_activities=dfg_results["start_activities"],
+                end_activities=dfg_results["end_activities"],
+                min_transition_count=min_count,
+                max_edges=max_edges,
+            )
+            st.graphviz_chart(dot_code, width="stretch")
+        else:
+            st.error(f"❌ Process discovery error: {dfg_err or 'Could not generate process model for current data.'}")
+
+        # Common Patient Pathways (Clinical Variants)
+        st.markdown("---")
+        st.markdown("#### 📋 Common Patient Pathways (Clinical Variants)")
+        st.caption("Most frequent complete clinical pathway sequences from admission to discharge.")
+
+        top_n = st.selectbox(
+            "Display Top Pathways",
+            options=[5, 10, 20, 50],
+            index=1,
+        )
+
+        pathway_success, pathway_err, pathways_df = get_common_patient_pathways(filtered_df, top_n=top_n)
+        if pathway_success and pathways_df is not None and not pathways_df.empty:
+            st.dataframe(
+                pathways_df,
+                hide_index=True,
+                width="stretch",
+            )
+        else:
+            st.info(f"No clinical pathway sequences detected ({pathway_err or 'Insufficient trace data'}).")
 
     elif page == "⏱️ Bottleneck Analysis":
         render_coming_soon(
