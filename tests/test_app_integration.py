@@ -78,8 +78,8 @@ def test_app_navigation_to_patient_journey_page():
     assert len(at.dataframe) >= 1
 
 
-def test_app_navigation_to_bottleneck_coming_soon():
-    """Verify Bottleneck Analysis continues to display 'Coming soon' placeholder."""
+def test_app_navigation_to_bottleneck_page():
+    """Verify navigating to Bottleneck Analysis renders waiting time metrics, KPI cards, and charts."""
     at = AppTest.from_file(APP_PATH, default_timeout=15)
     at.run()
 
@@ -87,8 +87,20 @@ def test_app_navigation_to_bottleneck_coming_soon():
     at.sidebar.radio[0].set_value("⏱️ Bottleneck Analysis")
     at.run()
     assert len(at.exception) == 0
-    markdown_texts = [m.value for m in at.markdown]
-    assert any("Bottleneck Analysis" in txt and "Days 10–12" in txt for txt in markdown_texts)
+
+    # Verify subheaders and markdown
+    subheaders = [s.value for s in at.subheader]
+    assert any("Bottleneck Analysis" in txt for txt in subheaders)
+
+    markdown_text = " ".join([m.value for m in at.markdown])
+    assert "Worst Bottleneck Transition" in markdown_text
+    assert "Patients Affected" in markdown_text
+
+    # Verify slider, selectbox, tabs, and tables
+    assert len(at.slider) >= 1
+    assert len(at.selectbox) >= 1
+    assert len(at.tabs) >= 1
+    assert len(at.dataframe) >= 1
 
 
 def test_app_filters_interaction():

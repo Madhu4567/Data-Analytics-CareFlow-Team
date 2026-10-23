@@ -16,12 +16,19 @@ from src.data_loader import (
     filter_event_log,
     get_synthetic_demo_data,
 )
+from src.process_mining import (
+    is_pm4py_available,
+    discover_directly_follows_graph,
+    generate_dfg_dot_string,
+    get_common_patient_pathways,
+)
 from src.components import (
     render_header,
     render_kpi_cards,
     render_exclusion_notice,
     render_activity_frequency_chart,
     render_coming_soon,
+    render_dfg_metrics,
 )
 
 # Application Configuration
@@ -336,11 +343,137 @@ def main():
 
 >>>>>>> b79358d (CareFlow Day 1-3: Streamlit dashboard, CSV validation, metrics overview, data explorer)
     elif page == "⏱️ Bottleneck Analysis":
-        render_coming_soon(
-            page_name="Bottleneck Analysis",
-            expected_milestone="Days 10–12",
-            description="Clinical stage duration metrics, transition waiting times, and throughput bottleneck detection.",
+        st.subheader("⏱️ Bottleneck Analysis & Waiting Times")
+        st.caption(
+            f"Analyzing clinical stage-to-stage waiting times across **{len(filtered_df):,}** events and "
+            f"**{filtered_df['case_id'].nunique():,}** patient pathways."
         )
+
+        # Bottleneck Filtering & Threshold Controls
+        col_b1, col_b2 = st.columns([1, 1])
+        with col_b1:
+            min_trans_occ = st.slider(
+                "Filter Transitions by Minimum Occurrences",
+                min_value=1,
+                max_value=50,
+                value=2,
+                help="Filters out rare transition outliers to highlight systemic clinical delays.",
+            )
+        with col_b2:
+            top_bottlenecks_n = st.selectbox(
+                "Number of Bottlenecks to Highlight",
+                options=[5, 10, 15, 20],
+                index=1,
+                help="Select how many transition delays to display in the chart and summary.",
+            )
+
+        with st.spinner("Calculating transition waiting times and bottlenecks..."):
+            bottleneck_summary = compute_bottleneck_metrics(
+                filtered_df, min_occurrence_threshold=min_trans_occ
+            )
+
+        if bottleneck_summary["total_transitions"] == 0 or bottleneck_summary["transitions_df"].empty:
+            st.info("Insufficient consecutive events to calculate waiting time metrics for the selected filters.")
+        else:
+            # Render 4 Bottleneck KPI Cards
+            render_bottleneck_kpis(bottleneck_summary)
+
+            # Render Alert Banner for #1 Primary Bottleneck
+            render_bottleneck_highlight_card(bottleneck_summary["top_bottleneck"])
+
+            st.markdown("---")
+
+            # Chart and Table of Waiting Times
+            col_b_chart, col_b_table = st.columns([3, 2])
+
+            trans_df = bottleneck_summary["transitions_df"]
+
+            with col_b_chart:
+                st.markdown("#### 📊 Transition Waiting Time Distribution")
+                render_bottleneck_chart(trans_df, top_n=top_bottlenecks_n)
+
+            with col_b_table:
+                st.markdown("#### 📋 Top Delay Transitions")
+                display_cols = [
+                    "transition",
+                    "occurrence_count",
+                    "cases_affected",
+                    "avg_duration_str",
+                    "median_duration_str",
+                ]
+                renamed_cols = {
+                    "transition": "Transition",
+                    "occurrence_count": "Occurrences",
+                    "cases_affected": "Patients",
+                    "avg_duration_str": "Avg Wait",
+                    "median_duration_str": "Median Wait",
+                }
+                table_display = trans_df[display_cols].head(top_bottlenecks_n).rename(columns=renamed_cols)
+                st.dataframe(
+                    table_display,
+                    hide_index=True,
+                    width="stretch",
+                    height=max(360, len(table_display) * 34),
+                )
+
+            st.markdown("---")
+
+            # Detailed All-Transitions Explorer & Export
+            st.markdown("#### 🔍 All Clinical Stage Transitions")
+            st.caption(f"Showing all {len(trans_df):,} detected transitions satisfying the {min_trans_occ}+ occurrences filter.")
+
+            tab_trans, tab_rework = st.tabs(["📊 Transition Statistics Table", "🔄 Process Deviations & Rework Loops"])
+
+            with tab_trans:
+                full_display = trans_df.rename(
+                    columns={
+                        "transition": "Process Transition",
+                        "source_activity": "From Stage",
+                        "target_activity": "To Stage",
+                        "occurrence_count": "Total Transitions",
+                        "cases_affected": "Patients Affected",
+                        "avg_duration_str": "Average Waiting Time",
+                        "median_duration_str": "Median Waiting Time",
+                        "max_duration_str": "Max Waiting Time",
+                    }
+                )[
+                    [
+                        "Process Transition",
+                        "From Stage",
+                        "To Stage",
+                        "Total Transitions",
+                        "Patients Affected",
+                        "Average Waiting Time",
+                        "Median Waiting Time",
+                        "Max Waiting Time",
+                    ]
+                ]
+                st.dataframe(full_display, hide_index=True, width="stretch", height=320)
+
+                # Export waiting time metrics
+                trans_csv = trans_df.to_csv(index=False).encode("utf-8")
+                st.download_button(
+                    label="📥 Download Transition Waiting Times CSV",
+                    data=trans_csv,
+                    file_name=f"careflow_bottlenecks_{source_name}",
+                    mime="text/csv",
+                )
+
+            with tab_rework:
+                rework_df = bottleneck_summary["repeated_activities_df"]
+                if rework_df is not None and not rework_df.empty:
+                    st.caption("Procedures repeated multiple times within the same patient journey (rework cycles and self-loops).")
+                    display_rework = rework_df.rename(
+                        columns={
+                            "activity": "Clinical Activity",
+                            "total_repetitions": "Repeated Occurrences",
+                            "cases_affected": "Patients Affected",
+                            "self_loops": "Direct Consecutive Repeats",
+                        }
+                    )
+                    st.dataframe(display_rework, hide_index=True, width="stretch", height=280)
+                else:
+                    st.success("✅ Zero rework or repeated procedures detected in the selected patient journeys.")
 
 
 if __name__ == "__main__":
