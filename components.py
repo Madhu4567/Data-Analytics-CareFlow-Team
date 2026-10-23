@@ -162,22 +162,25 @@ def render_header(source_name: str, source_type: str = "default"):
     )
 
 
-def render_kpi_cards(metrics: Dict[str, int], total_unfiltered: Optional[Dict[str, int]] = None):
-    """Render the 3 core healthcare process mining KPI cards."""
-    col1, col2, col3 = st.columns(3)
+def render_kpi_cards(metrics: Dict[str, Any], total_unfiltered: Optional[Dict[str, Any]] = None):
+    """Render the 4 core healthcare process mining KPI cards."""
+    col1, col2, col3, col4 = st.columns(4)
 
     patient_val = f"{metrics['total_patient_journeys']:,}"
     events_val = f"{metrics['total_events']:,}"
     act_val = f"{metrics['unique_activities']:,}"
+    duration_val = str(metrics.get("avg_journey_duration", "0.0 hrs"))
 
     sub1 = "Unique patient pathways (case_id)"
     sub2 = "Total recorded clinical events"
-    sub3 = "Distinct clinical procedures / states"
+    sub3 = "Distinct clinical procedures"
+    sub4 = "Avg elapsed time (start to end)"
 
     if total_unfiltered and total_unfiltered.get("total_events", 0) > metrics["total_events"]:
         sub1 = f"Filtered from {total_unfiltered['total_patient_journeys']:,} total"
         sub2 = f"Filtered from {total_unfiltered['total_events']:,} total"
         sub3 = f"Filtered from {total_unfiltered['unique_activities']:,} total"
+        sub4 = f"Filtered (Total: {total_unfiltered.get('avg_journey_duration', '0.0 hrs')})"
 
     with col1:
         st.markdown(
@@ -210,6 +213,18 @@ def render_kpi_cards(metrics: Dict[str, int], total_unfiltered: Optional[Dict[st
                 <div class="kpi-title">Unique Activities</div>
                 <div class="kpi-value">{act_val}</div>
                 <div class="kpi-subtext">{sub3}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with col4:
+        st.markdown(
+            f"""
+            <div class="kpi-card" style="border-left-color: #f59e0b;">
+                <div class="kpi-title">Avg Journey Duration</div>
+                <div class="kpi-value">{duration_val}</div>
+                <div class="kpi-subtext">{sub4}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -320,3 +335,168 @@ def render_coming_soon(page_name: str, expected_milestone: str, description: str
         """,
         unsafe_allow_html=True,
     )
+
+
+def render_dfg_metrics(dfg_results: Dict[str, Any]):
+    """Render summary metrics for the discovered process map."""
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        st.metric("Discovered Activities", len(dfg_results.get("activities", [])))
+    with c2:
+        st.metric("Discovered Transitions", f"{dfg_results.get('total_transitions', 0):,}")
+    with c3:
+        st.metric("Entry Points (Start)", len(dfg_results.get("start_activities", {})))
+    with c4:
+        st.metric("Exit Points (End)", len(dfg_results.get("end_activities", {})))
+
+
+def render_bottleneck_kpis(summary: Dict[str, Any]):
+    """Render the 4 KPI cards for bottleneck waiting time metrics."""
+    c1, c2, c3, c4 = st.columns(4)
+    top_b = summary.get("top_bottleneck")
+
+    top_name = top_b["transition"] if top_b else "None Detected"
+    top_time = top_b["avg_duration_str"] if top_b else "0.0 mins"
+    top_cases = f"{top_b['cases_affected']:,}" if top_b else "0"
+    overall_avg = summary.get("overall_avg_duration_str", "0.0 mins")
+
+    with c1:
+        st.markdown(
+            f"""
+            <div class="kpi-card" style="border-left-color: #ef4444;">
+                <div class="kpi-title">Worst Bottleneck Transition</div>
+                <div class="kpi-value" style="font-size: 1.15rem; word-break: break-word;">{top_name}</div>
+                <div class="kpi-subtext">Highest average delay between clinical steps</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with c2:
+        st.markdown(
+            f"""
+            <div class="kpi-card" style="border-left-color: #f97316;">
+                <div class="kpi-title">Worst Avg Waiting Time</div>
+                <div class="kpi-value" style="color: #c2410c;">{top_time}</div>
+                <div class="kpi-subtext">Median: {top_b['median_duration_str'] if top_b else '0.0 mins'}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with c3:
+        st.markdown(
+            f"""
+            <div class="kpi-card" style="border-left-color: #6366f1;">
+                <div class="kpi-title">Patients Affected (Bottleneck)</div>
+                <div class="kpi-value">{top_cases}</div>
+                <div class="kpi-subtext">Patients delayed by #1 bottleneck</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with c4:
+        st.markdown(
+            f"""
+            <div class="kpi-card" style="border-left-color: #0d9488;">
+                <div class="kpi-title">Overall Avg Step Waiting Time</div>
+                <div class="kpi-value">{overall_avg}</div>
+                <div class="kpi-subtext">Across {summary.get('total_transitions', 0):,} total step transitions</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
+def render_bottleneck_highlight_card(top_b: Optional[Dict[str, Any]]):
+    """Render an alert highlight banner for the primary bottleneck."""
+    if not top_b:
+        return
+    st.markdown(
+        f"""
+        <div style="background: linear-gradient(90deg, #fff1f2 0%, #fff7ed 100%);
+                    border: 1px solid #fecdd3; border-left: 5px solid #e11d48;
+                    border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0 1.5rem 0;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; color: #9f1239; font-weight: 700; font-size: 1.05rem;">
+                <span>🚨 Primary Clinical Bottleneck Identified:</span>
+                <span style="color: #be123c; font-family: monospace; background: #ffe4e6; padding: 0.15rem 0.5rem; border-radius: 4px;">
+                    {top_b['transition']}
+                </span>
+            </div>
+            <div style="margin-top: 0.4rem; color: #475569; font-size: 0.9rem;">
+                Patients experience an average waiting time of <b>{top_b['avg_duration_str']}</b>
+                (median <b>{top_b['median_duration_str']}</b>) across <b>{top_b['occurrence_count']:,}</b> recorded instances,
+                impacting <b>{top_b['cases_affected']:,}</b> unique patient pathways.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_bottleneck_chart(transitions_df: pd.DataFrame, top_n: int = 10):
+    """Render horizontal bar chart comparing average waiting times across transitions."""
+    if transitions_df is None or transitions_df.empty:
+        st.info("No transition waiting time data available to display.")
+        return
+
+    top_df = transitions_df.head(top_n).copy()
+    top_df = top_df.sort_values(by="avg_duration_seconds", ascending=True)
+
+    max_sec = top_df["avg_duration_seconds"].max()
+    if max_sec >= 86400:
+        top_df["display_value"] = (top_df["avg_duration_seconds"] / 86400.0).round(2)
+        unit_label = "Days"
+    else:
+        top_df["display_value"] = (top_df["avg_duration_seconds"] / 3600.0).round(2)
+        unit_label = "Hours"
+
+    colors = ["#ef4444" if i == len(top_df) - 1 else "#0284c7" for i in range(len(top_df))]
+
+    if HAS_PLOTLY:
+        fig = px.bar(
+            top_df,
+            x="display_value",
+            y="transition",
+            orientation="h",
+            text="avg_duration_str",
+            labels={"display_value": f"Average Waiting Time ({unit_label})", "transition": "Process Transition"},
+            title=f"Top {len(top_df)} Clinical Pathway Bottlenecks (Average Waiting Time)",
+        )
+        fig.update_traces(
+            marker_color=colors,
+            textposition="outside",
+            hovertemplate="<b>%{y}</b><br>Average Waiting Time: %{text}<br>Unit: %{x} " + unit_label + "<extra></extra>",
+        )
+        fig.update_layout(
+            margin=dict(l=20, r=40, t=40, b=20),
+            height=max(360, len(top_df) * 32),
+            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="rgba(0,0,0,0)",
+            xaxis_title=f"Average Waiting Time ({unit_label})",
+            yaxis_title="Process Transition",
+        )
+        st.plotly_chart(fig, width="stretch")
+    else:
+        chart = (
+            alt.Chart(top_df)
+            .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
+            .encode(
+                x=alt.X("display_value:Q", title=f"Average Waiting Time ({unit_label})"),
+                y=alt.Y("transition:N", sort="-x", title="Process Transition"),
+                color=alt.Color("display_value:Q", scale=alt.Scale(scheme="reds"), legend=None),
+                tooltip=[
+                    alt.Tooltip("transition:N", title="Transition"),
+                    alt.Tooltip("avg_duration_str:N", title="Avg Waiting Time"),
+                    alt.Tooltip("occurrence_count:Q", title="Occurrences"),
+                    alt.Tooltip("cases_affected:Q", title="Patients Affected"),
+                ],
+            )
+            .properties(
+                title=f"Top {len(top_df)} Clinical Pathway Bottlenecks",
+                height=max(360, len(top_df) * 32),
+            )
+            .interactive()
+        )
+        st.altair_chart(chart, width="stretch")
