@@ -1,6 +1,6 @@
 """CareFlow - Clinical Pathway Process Mining.
 
-Member 4: Dashboard UI and Integration (Days 1–3).
+Member 4: Dashboard UI and Integration (Days 12–15).
 Main Streamlit Application.
 """
 
@@ -22,6 +22,9 @@ from src.process_mining import (
     generate_dfg_dot_string,
     get_common_patient_pathways,
 )
+from src.bottleneck_analysis import (
+    compute_bottleneck_metrics,
+)
 from src.components import (
     render_header,
     render_kpi_cards,
@@ -29,6 +32,9 @@ from src.components import (
     render_activity_frequency_chart,
     render_coming_soon,
     render_dfg_metrics,
+    render_bottleneck_kpis,
+    render_bottleneck_highlight_card,
+    render_bottleneck_chart,
 )
 
 # Application Configuration
@@ -180,12 +186,20 @@ def main():
     st.sidebar.markdown("---")
     st.sidebar.subheader("🔍 Filters")
 
+    # Prevent stale filter state if user switched or uploaded a new dataset
+    if "current_dataset_source" not in st.session_state:
+        st.session_state["current_dataset_source"] = source_name
+    elif st.session_state["current_dataset_source"] != source_name:
+        st.session_state["current_dataset_source"] = source_name
+        st.session_state.pop("patient_filter", None)
+        st.session_state.pop("activity_filter", None)
+
     # Patient ID Filter
     all_patients = sorted(valid_df["case_id"].unique().tolist())
     selected_patients = st.sidebar.multiselect(
         "Filter by Patient ID (case_id)",
         options=all_patients,
-        default=[],
+        key="patient_filter",
         help="Select specific patients to analyze, or leave blank to include all.",
     )
 
@@ -194,12 +208,14 @@ def main():
     selected_activities = st.sidebar.multiselect(
         "Filter by Activity",
         options=all_activities,
-        default=[],
+        key="activity_filter",
         help="Select specific activities to include, or leave blank for all.",
     )
 
     if selected_patients or selected_activities:
         if st.sidebar.button("Clear Filters", width="stretch"):
+            st.session_state.pop("patient_filter", None)
+            st.session_state.pop("activity_filter", None)
             st.rerun()
 
     # Apply Filters
@@ -253,10 +269,6 @@ def main():
             else:
                 st.info("No activities match current filters.")
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 15c3636 (CareFlow Days 4-6: Data-driven KPI cards with average journey duration, Plotly chart, and event preview table)
         st.markdown("---")
         st.subheader("📋 Hospital Event Data Preview")
         st.caption(
@@ -269,11 +281,6 @@ def main():
             height=300,
         )
 
-<<<<<<< HEAD
-=======
->>>>>>> b79358d (CareFlow Day 1-3: Streamlit dashboard, CSV validation, metrics overview, data explorer)
-=======
->>>>>>> 15c3636 (CareFlow Days 4-6: Data-driven KPI cards with average journey duration, Plotly chart, and event preview table)
     elif page == "🔍 Data Explorer":
         st.subheader("Event Log Explorer")
         st.caption(
@@ -325,10 +332,68 @@ def main():
                 st.success("✅ Zero records excluded. All event records satisfied schema and quality checks.")
 
     elif page == "🗺️ Patient Journey":
-        render_coming_soon(
-            page_name="Patient Journey & Process Map",
-            expected_milestone="Days 7–9",
-            description="Interactive PM4Py process discovery, directly-follows graphs (DFG), and patient transition pathways.",
+        st.subheader("🗺️ Patient Journey & Process Discovery")
+        st.caption(
+            f"Process discovery model based on **{len(filtered_df):,}** events across "
+            f"**{filtered_df['case_id'].nunique():,}** patient pathways."
+        )
+
+        if not is_pm4py_available():
+            st.warning(
+                "⚠️ **PM4Py Integration Notice**: The PM4Py library is not installed or Member 2's "
+                "module is unavailable. Install `pm4py` to enable full automated process map discovery."
+            )
+
+        # Process Discovery Controls
+        col_ctrl1, col_ctrl2 = st.columns([1, 1])
+        with col_ctrl1:
+            min_count = st.slider(
+                "Transition Frequency Filter (Minimum Occurrences)",
+                min_value=1,
+                max_value=100,
+                value=5,
+                help="Filters out rare transition noise to highlight predominant clinical pathways.",
+            )
+        with col_ctrl2:
+            max_edges = st.slider(
+                "Maximum Transitions to Display",
+                min_value=5,
+                max_value=100,
+                value=40,
+                help="Limits the complexity of the rendered process map.",
+            )
+
+        # Discover Process Map using PM4Py / Member 2 module
+        with st.spinner("Discovering clinical process model..."):
+            dfg_success, dfg_err, dfg_results = discover_directly_follows_graph(filtered_df)
+
+        if dfg_success and dfg_results:
+            # Render Process Map Metrics
+            render_dfg_metrics(dfg_results)
+            st.markdown("---")
+
+            # Render Graphviz Process Map
+            st.markdown("#### 🔄 Directly-Follows Process Map (DFG)")
+            dot_code = generate_dfg_dot_string(
+                dfg=dfg_results["dfg"],
+                start_activities=dfg_results["start_activities"],
+                end_activities=dfg_results["end_activities"],
+                min_transition_count=min_count,
+                max_edges=max_edges,
+            )
+            st.graphviz_chart(dot_code, width="stretch")
+        else:
+            st.error(f"❌ Process discovery error: {dfg_err or 'Could not generate process model for current data.'}")
+
+        # Common Patient Pathways (Clinical Variants)
+        st.markdown("---")
+        st.markdown("#### 📋 Common Patient Pathways (Clinical Variants)")
+        st.caption("Most frequent complete clinical pathway sequences from admission to discharge.")
+
+        top_n = st.selectbox(
+            "Display Top Pathways",
+            options=[5, 10, 20, 50],
+            index=1,
         )
 
         pathway_success, pathway_err, pathways_df = get_common_patient_pathways(filtered_df, top_n=top_n)
@@ -341,7 +406,6 @@ def main():
         else:
             st.info(f"No clinical pathway sequences detected ({pathway_err or 'Insufficient trace data'}).")
 
->>>>>>> b79358d (CareFlow Day 1-3: Streamlit dashboard, CSV validation, metrics overview, data explorer)
     elif page == "⏱️ Bottleneck Analysis":
         st.subheader("⏱️ Bottleneck Analysis & Waiting Times")
         st.caption(

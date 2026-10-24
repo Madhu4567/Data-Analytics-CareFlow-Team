@@ -213,3 +213,19 @@ def test_hospital_events_csv_dataset():
     assert metrics["unique_activities"] == 16
     assert "days" in metrics["avg_journey_duration"]
     assert metrics["avg_journey_duration_seconds"] > 86400  # Multi-day average for sepsis patients
+
+
+def test_duplicate_records_handling():
+    """Test 9: Verify duplicate row tracking and non-destructive valid handling."""
+    csv_data = """case_id,activity,timestamp
+P101,Registration,2024-01-01 10:00:00
+P101,Registration,2024-01-01 10:00:00
+P101,Triage,2024-01-01 10:30:00
+"""
+    success, err, valid_df, excluded_df, stats = load_event_log(io.StringIO(csv_data))
+    assert success is True
+    assert stats["total_rows"] == 3
+    assert stats["duplicate_rows"] == 1
+    assert stats["valid_rows"] == 3
+    assert len(valid_df) == 3
+
