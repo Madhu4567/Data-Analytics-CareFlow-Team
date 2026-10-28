@@ -124,3 +124,73 @@ def test_hospital_events_process_discovery():
         )
         assert len(dot_str) > 100
         assert "digraph ProcessMap" in dot_str
+
+
+def test_format_event_log_ordering_preservation():
+    """Verify event log formatting sorts events chronologically per case."""
+    out_of_order_df = pd.DataFrame({
+        "case_id": ["P1", "P1", "P1"],
+        "activity": ["Discharge", "Registration", "Triage"],
+        "timestamp": pd.to_datetime(["2024-01-01 12:00", "2024-01-01 08:00", "2024-01-01 10:00"], utc=True),
+    })
+    success, err, formatted = format_event_log_for_pm4py(out_of_order_df)
+    assert success is True
+    assert list(formatted["activity"]) == ["Registration", "Triage", "Discharge"]
+
+
+def test_single_activity_case_dfg():
+    """Verify DFG discovery handles cases with only one activity without crashing."""
+    single_df = pd.DataFrame({
+        "case_id": ["P1"],
+        "activity": ["Triage Assessment"],
+        "timestamp": pd.to_datetime(["2024-01-01 10:00:00"], utc=True),
+    })
+    success, err, results = discover_directly_follows_graph(single_df)
+    if is_pm4py_available():
+        assert success is True
+        assert results["num_cases"] == 1
+        assert results["total_transitions"] == 0
+        assert "Triage Assessment" in results["start_activities"]
+        assert "Triage Assessment" in results["end_activities"]
+        dot = generate_dfg_dot_string(results["dfg"], results["start_activities"], results["end_activities"])
+        assert "No transitions found" in dot
+
+
+def test_repeated_activities_dfg():
+    """Verify repeated activities produce direct self-loop transitions."""
+    repeat_df = pd.DataFrame({
+        "case_id": ["P1", "P1", "P1"],
+        "activity": ["Blood Test", "Blood Test", "Discharge"],
+        "timestamp": pd.to_datetime(["2024-01-01 10:00", "2024-01-01 10:30", "2024-01-01 11:00"], utc=True),
+    })
+    success, err, results = discover_directly_follows_graph(repeat_df)
+    if is_pm4py_available():
+        assert success is True
+        assert ("Blood Test", "Blood Test") in results["dfg"]
+        assert results["dfg"][("Blood Test", "Blood Test")] == 1
+
+
+def test_behavior_when_pm4py_unavailable(monkeypatch):
+    """Verify clean error and degradation when PM4Py is unavailable."""
+    import src.process_mining as pm_module
+    monkeypatch.setattr(pm_module, "HAS_PM4PY", False)
+
+    assert pm_module.is_pm4py_available() is False
+
+    demo_df = get_synthetic_demo_data()
+    success, err, results = pm_module.discover_directly_follows_graph(demo_df)
+    assert success is False
+    assert results is None
+    assert "PM4Py is not installed" in err
+
+    # However, clinical pathway sequences still work without PM4Py
+    pathway_success, _, pathways = pm_module.get_common_patient_pathways(demo_df)
+    assert pathway_success is True
+    assert not pathways.empty
+
+
+def test_dfg_empty_after_filter():
+    """Verify informative DOT message when transition filter threshold is too high."""
+    dfg = {("A", "B"): 2}
+    dot_str = generate_dfg_dot_string(dfg, {"A": 2}, {"B": 2}, min_transition_count=10)
+    assert "No transitions meet the filter threshold" in dot_str
