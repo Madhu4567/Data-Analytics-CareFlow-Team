@@ -213,3 +213,100 @@ def test_hospital_events_csv_dataset():
     assert metrics["unique_activities"] == 16
     assert "days" in metrics["avg_journey_duration"]
     assert metrics["avg_journey_duration_seconds"] > 86400  # Multi-day average for sepsis patients
+
+
+def test_duplicate_records_handling():
+    """Test 9: Verify duplicate row tracking and non-destructive valid handling."""
+    csv_data = """case_id,activity,timestamp
+P101,Registration,2024-01-01 10:00:00
+P101,Registration,2024-01-01 10:00:00
+P101,Triage,2024-01-01 10:30:00
+"""
+    success, err, valid_df, excluded_df, stats = load_event_log(io.StringIO(csv_data))
+    assert success is True
+    assert stats["total_rows"] == 3
+    assert stats["duplicate_rows"] == 1
+    assert stats["valid_rows"] == 3
+    assert len(valid_df) == 3
+
+
+def test_csv_missing_case_id_column():
+    """Test 10: CSV specifically missing case_id column fails with informative error."""
+    csv_data = """activity,timestamp\nTriage,2024-01-01 10:00:00\nDischarge,2024-01-01 11:00:00\n"""
+    success, err, valid_df, excluded_df, stats = load_event_log(io.StringIO(csv_data))
+    assert success is False
+    assert valid_df is None
+    assert "'case_id'" in err
+
+
+def test_csv_missing_activity_column():
+    """Test 11: CSV specifically missing activity column fails with informative error."""
+    csv_data = """case_id,timestamp\nP101,2024-01-01 10:00:00\nP102,2024-01-01 11:00:00\n"""
+    success, err, valid_df, excluded_df, stats = load_event_log(io.StringIO(csv_data))
+    assert success is False
+    assert valid_df is None
+    assert "'activity'" in err
+
+
+def test_csv_missing_timestamp_column():
+    """Test 12: CSV specifically missing timestamp column fails with informative error."""
+    csv_data = """case_id,activity\nP101,Triage\nP102,Discharge\n"""
+    success, err, valid_df, excluded_df, stats = load_event_log(io.StringIO(csv_data))
+    assert success is False
+    assert valid_df is None
+    assert "'timestamp'" in err
+
+
+def test_alternative_column_aliases():
+    """Test 13: Flexible column header aliases map accurately to canonical columns."""
+    # Test fixture with non-standard names: PatientID, EventName, DateTime
+    fixture_path = Path("tests/fixtures/test_alternative_headers.csv")
+    assert fixture_path.exists()
+    success, err, valid_df, excluded_df, stats = load_event_log(fixture_path)
+    assert success is True
+    assert valid_df is not None
+    assert "case_id" in valid_df.columns
+    assert "activity" in valid_df.columns
+    assert "timestamp" in valid_df.columns
+    assert len(valid_df) == 4
+    assert valid_df.iloc[0]["case_id"] == "CASE-901"
+    assert valid_df.iloc[0]["activity"] == "Triage"
+
+    # Test direct alias resolution with clinical names: caseno, procedure, eventtime
+    cols = ["caseno", "procedure", "eventtime"]
+    mapping, missing = resolve_column_mapping(cols)
+    assert missing == []
+    assert mapping["case_id"] == "caseno"
+    assert mapping["activity"] == "procedure"
+    assert mapping["timestamp"] == "eventtime"
+
+
+def test_timestamp_data_type_integrity():
+    """Test 14: Valid records have timezone-aware UTC datetime timestamps."""
+    csv_data = """case_id,activity,timestamp
+P1,Admission,2024-01-01T08:00:00+00:00
+P1,Discharge,2024-01-01 12:00:00
+"""
+    success, err, valid_df, excluded_df, stats = load_event_log(io.StringIO(csv_data))
+    assert success is True
+    assert pd.api.types.is_datetime64_any_dtype(valid_df["timestamp"])
+    assert valid_df["timestamp"].dt.tz is not None
+
+
+def test_rejected_records_detailed_reasons():
+    """Test 15: Excluded records track exact defect reasons."""
+    fixture_path = Path("tests/fixtures/test_missing_values.csv")
+    assert fixture_path.exists()
+    success, err, valid_df, excluded_df, stats = load_event_log(fixture_path)
+    assert success is True
+    assert stats["total_rows"] == 5
+    assert stats["valid_rows"] == 2
+    assert stats["excluded_rows"] == 3
+    assert stats["missing_case_id"] == 1
+    assert stats["missing_activity"] == 1
+    assert stats["invalid_timestamp"] == 1
+
+    reasons = excluded_df["_exclusion_reason"].tolist()
+    assert any("Missing case_id" in r for r in reasons)
+    assert any("Missing activity" in r for r in reasons)
+    assert any("Invalid or unparseable timestamp" in r for r in reasons)
