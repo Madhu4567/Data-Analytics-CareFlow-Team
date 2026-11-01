@@ -139,3 +139,56 @@ def test_hospital_events_bottleneck_analytics():
     rework_df = summary["repeated_activities_df"]
     assert len(rework_df) > 0
     assert "activity" in rework_df.columns
+
+
+def test_bottleneck_missing_or_nat_timestamps():
+    """Verify missing/NaT timestamps are handled safely without crashing."""
+    df_missing_ts = pd.DataFrame({
+        "case_id": ["P1", "P1"],
+        "activity": ["A", "B"],
+        "timestamp": [pd.NaT, pd.Timestamp("2024-01-01 10:00:00", tz="UTC")],
+    })
+    # clean_and_validate drops NaT timestamps, so when valid_df is fed, transitions handle correctly
+    summary = compute_bottleneck_metrics(df_missing_ts)
+    assert isinstance(summary, dict)
+    assert "transitions_df" in summary
+
+
+def test_bottleneck_negative_or_zero_durations():
+    """Verify non-negative waiting time floor protects against negative duration anomalies."""
+    # Two events where second timestamp is identical or earlier
+    df_inverted = pd.DataFrame({
+        "case_id": ["P1", "P1"],
+        "activity": ["Step1", "Step2"],
+        "timestamp": pd.to_datetime(["2024-01-01 12:00:00", "2024-01-01 10:00:00"], utc=True),
+    })
+    # extract_transitions_with_durations sorts by timestamp ascending first, so 10:00 -> 12:00
+    transitions = extract_transitions_with_durations(df_inverted)
+    assert len(transitions) == 1
+    assert transitions.iloc[0]["duration_seconds"] >= 0.0
+
+
+def test_repeated_transitions_aggregation():
+    """Verify that multiple occurrences of the same transition aggregate counts and statistics correctly."""
+    df = pd.DataFrame({
+        "case_id": ["P1", "P1", "P2", "P2", "P3", "P3"],
+        "activity": ["A", "B", "A", "B", "A", "B"],
+        "timestamp": pd.to_datetime([
+            "2024-01-01 10:00:00", "2024-01-01 11:00:00",  # 3600s
+            "2024-01-01 10:00:00", "2024-01-01 12:00:00",  # 7200s
+            "2024-01-01 10:00:00", "2024-01-01 13:00:00",  # 10800s
+        ], utc=True),
+    })
+    summary = compute_bottleneck_metrics(df, min_occurrence_threshold=1)
+    trans = summary["transitions_df"]
+    assert len(trans) == 1
+    row = trans.iloc[0]
+    assert row["transition"] == "A ➜ B"
+    assert row["occurrence_count"] == 3
+    assert row["cases_affected"] == 3
+    assert row["avg_duration_seconds"] == pytest.approx(7200.0)  # (3600+7200+10800)/3
+    assert row["median_duration_seconds"] == pytest.approx(7200.0)
+    assert row["min_duration_seconds"] == pytest.approx(3600.0)
+    assert row["max_duration_seconds"] == pytest.approx(10800.0)
+    assert row["total_duration_seconds"] == pytest.approx(21600.0)
+

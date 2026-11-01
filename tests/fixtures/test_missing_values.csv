@@ -1,0 +1,6 @@
+case_id,activity,timestamp,resource,status
+P001,ER Triage,2024-06-01T08:00:00Z,Nurse A,completed
+,Blood Test,2024-06-01T08:30:00Z,Tech B,completed
+P002,,2024-06-01T09:00:00Z,Nurse A,completed
+P003,Consultation,INVALID_TIMESTAMP_STR,Dr. C,completed
+P004,Discharge,2024-06-01T10:00:00Z,Nurse A,completed

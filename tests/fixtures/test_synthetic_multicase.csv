@@ -1,0 +1,18 @@
+case_id,activity,timestamp,resource,status
+PATIENT-101,ER Triage,2024-06-01T08:00:00Z,Nurse Adams,completed
+PATIENT-101,Blood Test,2024-06-01T08:30:00Z,Lab Tech Clark,completed
+PATIENT-101,Chest X-Ray,2024-06-01T09:30:00Z,Radiologist Lee,completed
+PATIENT-101,Blood Test,2024-06-01T10:45:00Z,Lab Tech Clark,completed
+PATIENT-101,Consultation,2024-06-01T11:30:00Z,Dr. Evans,completed
+PATIENT-101,Discharge,2024-06-01T13:00:00Z,Nurse Adams,completed
+PATIENT-102,ER Triage,2024-06-01T09:00:00Z,Nurse Adams,completed
+PATIENT-102,ECG,2024-06-01T09:30:00Z,Cardio Tech Patel,completed
+PATIENT-102,Blood Test,2024-06-01T10:00:00Z,Lab Tech Clark,completed
+PATIENT-102,Consultation,2024-06-01T11:00:00Z,Dr. Evans,completed
+PATIENT-102,Inpatient Admission,2024-06-01T12:30:00Z,Ward Nurse Miller,completed
+PATIENT-103,ER Triage,2024-06-01T10:00:00Z,Nurse Baker,completed
+PATIENT-103,Consultation,2024-06-01T10:45:00Z,Dr. Evans,completed
+PATIENT-103,Discharge,2024-06-01T11:30:00Z,Nurse Baker,completed
+PATIENT-104,ER Triage,2024-06-01T11:00:00Z,Nurse Adams,completed
+PATIENT-104,Chest X-Ray,2024-06-01T12:00:00Z,Radiologist Lee,completed
+PATIENT-104,Discharge,2024-06-01T13:15:00Z,Nurse Adams,completed

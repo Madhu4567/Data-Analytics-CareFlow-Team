@@ -1,0 +1,6 @@
+case_id,activity,timestamp,resource,status
+P101,Registration,2024-06-01T08:00:00Z,Nurse A,completed
+P101,Registration,2024-06-01T08:00:00Z,Nurse A,completed
+P101,Triage,2024-06-01T08:30:00Z,Nurse B,completed
+P102,Registration,2024-06-01T09:00:00Z,Nurse A,completed
+P102,Registration,2024-06-01T09:00:00Z,Nurse A,completed

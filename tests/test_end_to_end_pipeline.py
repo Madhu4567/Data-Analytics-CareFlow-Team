@@ -173,3 +173,48 @@ def test_dataset_switch_resets_and_refreshes_results():
     assert metrics_b["total_patient_journeys"] == 2
     assert metrics_a["unique_activities"] == 2
     assert metrics_b["unique_activities"] == 1
+
+
+def test_multicase_fixture_end_to_end():
+    """Verify end-to-end flow with test_synthetic_multicase.csv fixture."""
+    fixture_path = Path("tests/fixtures/test_synthetic_multicase.csv")
+    assert fixture_path.exists()
+
+    success, err, valid_df, excluded_df, stats = load_event_log(fixture_path)
+    assert success is True
+    assert stats["valid_rows"] == 17
+
+    metrics = calculate_metrics(valid_df)
+    assert metrics["total_patient_journeys"] == 4
+    assert metrics["total_events"] == 17
+
+    pm_success, _, dfg_res = discover_directly_follows_graph(valid_df)
+    assert pm_success is True
+    assert dfg_res["total_transitions"] > 0
+
+    bottleneck_res = compute_bottleneck_metrics(valid_df, min_occurrence_threshold=1)
+    assert bottleneck_res["total_transitions"] == 13
+    assert bottleneck_res["top_bottleneck"] is not None
+
+
+def test_all_core_dependencies_and_modules_importable():
+    """Verify all required CareFlow modules and dependencies resolve without error."""
+    import streamlit
+    import pandas
+    import altair
+    import plotly
+    import pm4py
+    import pytest
+
+    import src.data_loader
+    import src.process_mining
+    import src.bottleneck_analysis
+    import src.components
+    import app
+
+    assert callable(src.data_loader.load_event_log)
+    assert callable(src.process_mining.discover_directly_follows_graph)
+    assert callable(src.bottleneck_analysis.compute_bottleneck_metrics)
+    assert callable(src.components.render_kpi_cards)
+    assert callable(app.main)
+

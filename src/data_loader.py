@@ -27,6 +27,7 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
         "case",
         "casenumber",
         "case_no",
+        "caseno",
     ],
     "activity": [
         "activity",
@@ -37,6 +38,8 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
         "eventname",
         "event",
         "task",
+        "procedure",
+        "action",
     ],
     "timestamp": [
         "timestamp",
@@ -45,6 +48,8 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
         "date_time",
         "time",
         "event_time",
+        "eventtime",
+        "date",
     ],
     "resource": [
         "resource",

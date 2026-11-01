@@ -129,3 +129,66 @@ def test_synthetic_demo_data_clearly_identified():
     assert all(cid.startswith("SYN-") for cid in demo_df["case_id"])
     assert "activity" in demo_df.columns
     assert "timestamp" in demo_df.columns
+
+
+def test_transitions_do_not_cross_case_boundaries():
+    """Verify transitions NEVER connect the last event of Case A with the first event of Case B."""
+    # Case 1: Triage -> Discharge
+    # Case 2: ER Admission -> Surgery
+    df = pd.DataFrame({
+        "case_id": ["P1", "P1", "P2", "P2"],
+        "activity": ["Triage", "Discharge", "ER Admission", "Surgery"],
+        "timestamp": pd.to_datetime([
+            "2024-01-01 10:00:00",
+            "2024-01-01 11:00:00",
+            "2024-01-01 11:30:00",
+            "2024-01-01 12:30:00",
+        ], utc=True),
+    })
+    transitions = extract_transitions_with_durations(df)
+    assert len(transitions) == 2
+    trans_list = transitions["transition"].tolist()
+    assert "Triage ➜ Discharge" in trans_list
+    assert "ER Admission ➜ Surgery" in trans_list
+    # Ensure NO spurious transition crossing patient boundaries exists!
+    assert "Discharge ➜ ER Admission" not in trans_list
+
+
+def test_dataframe_immutability_preservation():
+    """Verify analysis functions never mutate the input DataFrame in-place."""
+    original_df = pd.DataFrame({
+        "case_id": ["C1", "C1", "C2"],
+        "activity": ["ActA", "ActB", "ActA"],
+        "timestamp": pd.to_datetime(["2024-01-01 10:00", "2024-01-01 11:00", "2024-01-01 10:30"], utc=True),
+    })
+    before_copy = original_df.copy(deep=True)
+
+    # 1. extract_transitions_with_durations
+    _ = extract_transitions_with_durations(original_df)
+    pd.testing.assert_frame_equal(original_df, before_copy)
+
+    # 2. compute_bottleneck_metrics
+    _ = compute_bottleneck_metrics(original_df)
+    pd.testing.assert_frame_equal(original_df, before_copy)
+
+    # 3. filter_event_log
+    _ = filter_event_log(original_df, patient_ids=["C1"])
+    pd.testing.assert_frame_equal(original_df, before_copy)
+
+
+def test_synthetic_multicase_fixture_integrity():
+    """Verify test_synthetic_multicase.csv fixture loads with multiple cases and repeated activities."""
+    fixture_path = Path("tests/fixtures/test_synthetic_multicase.csv")
+    assert fixture_path.exists()
+    success, err, valid_df, excluded_df, stats = load_event_log(fixture_path)
+    assert success is True
+    assert stats["valid_rows"] == 17
+    assert stats["excluded_rows"] == 0
+    assert valid_df["case_id"].nunique() == 4
+    assert valid_df["activity"].nunique() >= 6
+
+    # Verify repeated activity detected
+    rework = compute_bottleneck_metrics(valid_df)["repeated_activities_df"]
+    assert not rework.empty
+    assert "Blood Test" in rework["activity"].values
+

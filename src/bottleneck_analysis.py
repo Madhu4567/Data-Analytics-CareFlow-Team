@@ -162,7 +162,11 @@ def detect_repeated_activities(df: pd.DataFrame) -> pd.DataFrame:
     if df is None or df.empty or "case_id" not in df.columns or "activity" not in df.columns:
         return pd.DataFrame(columns=["activity", "total_repetitions", "cases_affected", "self_loops"])
 
-    sorted_df = df.sort_values(by=["case_id", "timestamp"]).reset_index(drop=True)
+    sorted_df = df.copy()
+    if "timestamp" in sorted_df.columns:
+        sorted_df = sorted_df.sort_values(by=["case_id", "timestamp"]).reset_index(drop=True)
+    else:
+        sorted_df = sorted_df.sort_values(by=["case_id"]).reset_index(drop=True)
 
     rework_stats: Dict[str, Dict[str, Any]] = {}
 

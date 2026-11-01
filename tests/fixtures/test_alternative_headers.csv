@@ -1,0 +1,5 @@
+PatientID,EventName,DateTime,Role,State
+CASE-901,Triage,2024-06-01 10:00:00,Nurse J,Done
+CASE-901,Lab Analysis,2024-06-01 10:45:00,Tech M,Done
+CASE-902,Triage,2024-06-01 11:00:00,Nurse J,Done
+CASE-902,Discharge,2024-06-01 12:15:00,Nurse J,Done

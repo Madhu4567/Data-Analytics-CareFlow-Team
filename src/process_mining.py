@@ -161,6 +161,9 @@ def generate_dfg_dot_string(
         (edge, count) for edge, count in dfg.items() if count >= min_transition_count
     ]
 
+    if not filtered_edges:
+        return 'digraph EmptyDFG { "No transitions meet the filter threshold (lower the minimum frequency slider)" [shape=plaintext]; }'
+
     # Sort descending by count
     filtered_edges.sort(key=lambda x: x[1], reverse=True)
 
