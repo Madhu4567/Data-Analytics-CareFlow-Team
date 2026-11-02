@@ -178,6 +178,7 @@ def generate_dfg_dot_string(
     # DOT specification
     lines = [
         'digraph ProcessMap {',
+        '  bgcolor="transparent";',
         '  rankdir=LR;',
         '  splines=ortho;',
         '  nodesep=0.4;',
@@ -187,33 +188,36 @@ def generate_dfg_dot_string(
     ]
 
     # Add artificial Start and End marker nodes if start/end activities exist
-    lines.append('  __start__ [label="START", shape=circle, style=filled, fillcolor="#0d9488", fontcolor="white", fontsize=9, width=0.6, fixedsize=true];')
-    lines.append('  __end__ [label="END", shape=doublecircle, style=filled, fillcolor="#e11d48", fontcolor="white", fontsize=9, width=0.6, fixedsize=true];')
+    lines.append('  __start__ [label="START", shape=circle, style=filled, fillcolor="#64FFDA", fontcolor="#0A192F", fontsize=9, width=0.6, fixedsize=true];')
+    lines.append('  __end__ [label="END", shape=doublecircle, style=filled, fillcolor="#F8FAFC", fontcolor="#0A192F", fontsize=9, width=0.6, fixedsize=true];')
 
     # Start connections
     for act, count in start_activities.items():
         if act in active_nodes:
-            lines.append(f'  __start__ -> "{act}" [label="{count:,}", color="#0d9488", fontcolor="#0f766e", penwidth=1.8];')
+            lines.append(f'  __start__ -> "{act}" [label="{count:,}", color="#64FFDA", fontcolor="#64FFDA", penwidth=1.8];')
 
     # Node styling
     for node in active_nodes:
         # Default style
-        fillcolor = "#f1f5f9"
-        bordercolor = "#64748b"
-        fontcolor = "#0f172a"
+        fillcolor = "#112240"
+        bordercolor = "#233554"
+        fontcolor = "#F8FAFC"
 
         is_start = node in start_activities
         is_end = node in end_activities
 
         if is_start and is_end:
-            fillcolor = "#e0f2fe"
-            bordercolor = "#0284c7"
+            fillcolor = "#112240"
+            bordercolor = "#64FFDA"
+            fontcolor = "#64FFDA"
         elif is_start:
-            fillcolor = "#ccfbf1"
-            bordercolor = "#0d9488"
+            fillcolor = "#112240"
+            bordercolor = "#64FFDA"
+            fontcolor = "#64FFDA"
         elif is_end:
-            fillcolor = "#ffe4e6"
-            bordercolor = "#e11d48"
+            fillcolor = "#112240"
+            bordercolor = "#38BDF8"
+            fontcolor = "#38BDF8"
 
         lines.append(
             f'  "{node}" [label="{node}", fillcolor="{fillcolor}", color="{bordercolor}", fontcolor="{fontcolor}", penwidth=1.5];'
@@ -223,13 +227,13 @@ def generate_dfg_dot_string(
     for (src, dst), count in filtered_edges:
         penwidth = 1.0 + (count / max_count) * 3.5
         lines.append(
-            f'  "{src}" -> "{dst}" [label=" {count:,}", penwidth={penwidth:.1f}, color="#334155", fontcolor="#475569"];'
+            f'  "{src}" -> "{dst}" [label=" {count:,}", penwidth={penwidth:.1f}, color="#8892B0", fontcolor="#64FFDA"];'
         )
 
     # End connections
     for act, count in end_activities.items():
         if act in active_nodes:
-            lines.append(f'  "{act}" -> __end__ [label="{count:,}", color="#e11d48", fontcolor="#be123c", penwidth=1.8];')
+            lines.append(f'  "{act}" -> __end__ [label="{count:,}", color="#F8FAFC", fontcolor="#F8FAFC", penwidth=1.8];')
 
     lines.append('}')
     return "\n".join(lines)

@@ -1,6 +1,6 @@
 """CareFlow - Clinical Pathway Process Mining Dashboard.
 
-Enterprise Healthcare Process Intelligence & Clinical Analytics Platform.
+Enterprise Healthcare Process Intelligence & Clinical Analytics SaaS Platform.
 """
 
 from pathlib import Path
@@ -32,6 +32,9 @@ from src.components import (
     render_kpi_cards,
     render_exclusion_notice,
     render_activity_frequency_chart,
+    render_activity_donut_chart,
+    render_activity_time_heatmap,
+    render_sankey_diagram,
     render_patient_timeline,
     render_duration_distribution_chart,
     render_coming_soon,
@@ -86,7 +89,7 @@ def main():
 
     st.sidebar.markdown("---")
     st.sidebar.markdown(
-        '<p style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; color: #142B4A; margin-bottom: 0.5rem;">📁 Event Log Ingestion</p>',
+        '<p style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; color: #64FFDA; margin-bottom: 0.5rem;">📁 Event Log Ingestion</p>',
         unsafe_allow_html=True,
     )
 
@@ -190,7 +193,7 @@ def main():
     # ---------------------------------------------------------
     st.sidebar.markdown("---")
     st.sidebar.markdown(
-        '<p style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; color: #142B4A; margin-bottom: 0.5rem;">🔍 Clinical Filters</p>',
+        '<p style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; color: #64FFDA; margin-bottom: 0.5rem;">🔍 Clinical Filters</p>',
         unsafe_allow_html=True,
     )
 
@@ -259,7 +262,11 @@ def main():
 
         with col_chart:
             st.subheader("Activity Frequency")
-            render_activity_frequency_chart(freq_df)
+            tab_bar, tab_donut = st.tabs(["📊 Frequency Ranking", "🍩 Proportions (Donut)"])
+            with tab_bar:
+                render_activity_frequency_chart(freq_df)
+            with tab_donut:
+                render_activity_donut_chart(freq_df)
 
         with col_table:
             st.subheader("Activity Breakdown")
@@ -282,53 +289,38 @@ def main():
 
         st.markdown("---")
 
-        # Additional Clinical Pathway Analytics
-        st.subheader("📈 Clinical Pathway Duration & Workload Analytics")
-        col_dur, col_summary = st.columns([3, 2])
+        # Additional Clinical Pathway Analytics & Heatmap
+        st.subheader("📈 Clinical Pathway Duration & Operational Patterns")
+        col_dur, col_heat = st.columns([1, 1])
 
         with col_dur:
             render_duration_distribution_chart(filtered_df)
 
-        with col_summary:
+        with col_heat:
             st.markdown(
-                """
-                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 1.25rem 1.5rem; height: 100%;">
-                    <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748B; font-weight: 700;">
-                        Clinical Ingestion & Validation Summary
-                    </div>
-                """,
+                '<div style="font-weight: 700; color: #64FFDA; font-size: 1.05rem; margin-bottom: 0.5rem;">🕒 Clinical Event Volume Heatmap</div>',
                 unsafe_allow_html=True,
             )
+            render_activity_time_heatmap(filtered_df)
 
-            total_cases = filtered_df["case_id"].nunique()
-            total_evts = len(filtered_df)
-            avg_evts_per_case = (total_evts / total_cases) if total_cases > 0 else 0.0
+        # Ingestion Hygiene Summary Box
+        st.markdown("---")
+        st.subheader("🛡️ Data Ingestion & Hygiene Health")
+        total_cases = filtered_df["case_id"].nunique()
+        total_evts = len(filtered_df)
+        avg_evts_per_case = (total_evts / total_cases) if total_cases > 0 else 0.0
 
-            st.markdown(
-                f"""
-                <div style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
-                    <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #F1F5F9; padding-bottom: 0.4rem;">
-                        <span style="color: #64748B; font-size: 0.88rem;">Active Patient Cohort:</span>
-                        <span style="font-weight: 700; color: #142B4A; font-size: 0.92rem;">{total_cases:,} cases</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #F1F5F9; padding-bottom: 0.4rem;">
-                        <span style="color: #64748B; font-size: 0.88rem;">Total Event Steps:</span>
-                        <span style="font-weight: 700; color: #142B4A; font-size: 0.92rem;">{total_evts:,} events</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #F1F5F9; padding-bottom: 0.4rem;">
-                        <span style="color: #64748B; font-size: 0.88rem;">Mean Procedures / Patient:</span>
-                        <span style="font-weight: 700; color: #14B8A6; font-size: 0.92rem;">{avg_evts_per_case:.1f} steps</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #F1F5F9; padding-bottom: 0.4rem;">
-                        <span style="color: #64748B; font-size: 0.88rem;">Data Ingestion Hygiene:</span>
-                        <span style="font-weight: 700; color: #10B981; font-size: 0.92rem;">
-                            {((stats.get('valid_rows', total_evts) / stats.get('total_rows', total_evts)) * 100):.1f}% Clean
-                        </span>
-                    </div>
-                </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+        q1, q2, q3, q4 = st.columns(4)
+        with q1:
+            st.metric("Active Patient Cohort", f"{total_cases:,} cases")
+        with q2:
+            st.metric("Total Event Steps", f"{total_evts:,} events")
+        with q3:
+            st.metric("Mean Procedures / Patient", f"{avg_evts_per_case:.1f} steps")
+        with q4:
+            st.metric(
+                "Data Hygiene Rate",
+                f"{((stats.get('valid_rows', total_evts) / stats.get('total_rows', total_evts)) * 100):.1f}% Clean",
             )
 
         st.markdown("---")
@@ -390,48 +382,40 @@ def main():
                     c_p1, c_p2, c_p3, c_p4 = st.columns(4)
                     with c_p1:
                         st.markdown(
-                            f"""
-                            <div class="kpi-card" style="border-left-color: #14B8A6;">
-                                <div class="kpi-title">Patient Case ID</div>
-                                <div class="kpi-value" style="font-size: 1.4rem;">{selected_case}</div>
-                                <div class="kpi-subtext">Active trajectory</div>
-                            </div>
-                            """,
+                            f'<div class="kpi-card" style="border-left-color: #14B8A6;">'
+                            f'<div class="kpi-title">Patient Case ID</div>'
+                            f'<div class="kpi-value" style="font-size: 1.4rem;">{selected_case}</div>'
+                            f'<div class="kpi-subtext">Active trajectory</div>'
+                            f'</div>',
                             unsafe_allow_html=True,
                         )
                     with c_p2:
                         st.markdown(
-                            f"""
-                            <div class="kpi-card" style="border-left-color: #142B4A;">
-                                <div class="kpi-title">Total Care Steps</div>
-                                <div class="kpi-value" style="font-size: 1.4rem;">{len(patient_records)}</div>
-                                <div class="kpi-subtext">Clinical procedures</div>
-                            </div>
-                            """,
+                            f'<div class="kpi-card" style="border-left-color: #2563EB;">'
+                            f'<div class="kpi-title">Total Care Steps</div>'
+                            f'<div class="kpi-value" style="font-size: 1.4rem;">{len(patient_records)}</div>'
+                            f'<div class="kpi-subtext">Clinical procedures</div>'
+                            f'</div>',
                             unsafe_allow_html=True,
                         )
                     with c_p3:
                         st.markdown(
-                            f"""
-                            <div class="kpi-card" style="border-left-color: #F59E0B;">
-                                <div class="kpi-title">Total Journey Duration</div>
-                                <div class="kpi-value" style="font-size: 1.4rem; color: #D97706;">{patient_dur_str}</div>
-                                <div class="kpi-subtext">Elapsed admission to discharge</div>
-                            </div>
-                            """,
+                            f'<div class="kpi-card" style="border-left-color: #F59E0B;">'
+                            f'<div class="kpi-title">Total Journey Duration</div>'
+                            f'<div class="kpi-value" style="font-size: 1.4rem; color: #D97706;">{patient_dur_str}</div>'
+                            f'<div class="kpi-subtext">Elapsed admission to discharge</div>'
+                            f'</div>',
                             unsafe_allow_html=True,
                         )
                     with c_p4:
                         first_act = patient_records["activity"].iloc[0]
                         last_act = patient_records["activity"].iloc[-1]
                         st.markdown(
-                            f"""
-                            <div class="kpi-card" style="border-left-color: #10B981;">
-                                <div class="kpi-title">Discharge Stage</div>
-                                <div class="kpi-value" style="font-size: 1.15rem; word-break: break-word;">{last_act}</div>
-                                <div class="kpi-subtext">Entry: {first_act}</div>
-                            </div>
-                            """,
+                            f'<div class="kpi-card" style="border-left-color: #16A34A;">'
+                            f'<div class="kpi-title">Discharge Stage</div>'
+                            f'<div class="kpi-value" style="font-size: 1.15rem; word-break: break-word;">{last_act}</div>'
+                            f'<div class="kpi-subtext">Entry: {first_act}</div>'
+                            f'</div>',
                             unsafe_allow_html=True,
                         )
 
@@ -493,6 +477,12 @@ def main():
                 st.graphviz_chart(dot_code, width="stretch")
             else:
                 st.info(f"ℹ️ Process discovery information: {dfg_err or 'Automated process map requires PM4Py installation.'}")
+
+            # Sankey Diagram of Transition Flows
+            st.markdown("---")
+            bottleneck_for_sankey = compute_bottleneck_metrics(filtered_df, min_occurrence_threshold=1)
+            if not bottleneck_for_sankey["transitions_df"].empty:
+                render_sankey_diagram(bottleneck_for_sankey["transitions_df"], top_n=15)
 
             # Common Patient Pathways (Clinical Variants)
             st.markdown("---")
@@ -658,17 +648,15 @@ def main():
 
             with tab_guidelines:
                 st.markdown(
-                    """
-                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 1.25rem 1.5rem;">
-                        <h4 style="color: #142B4A; margin-top: 0;">Clinical Delay Metric Definitions & Best Practices</h4>
-                        <ul style="color: #475569; font-size: 0.9rem; line-height: 1.6;">
-                            <li><b>Average Waiting Time:</b> Arithmetic mean of elapsed seconds between sequential activity timestamps. Reflects overall departmental transit velocity.</li>
-                            <li><b>Median Waiting Time:</b> Robust central tendency metric less sensitive to outlier cases (e.g., weekend delays, ICU holdover).</li>
-                            <li><b>Patients Affected:</b> Distinct count of unique <code>case_id</code> patients experiencing the specified transition.</li>
-                            <li><b>Rework Cycles:</b> Identification of patients who underwent the exact same clinical procedure multiple times during a single admission.</li>
-                        </ul>
-                    </div>
-                    """,
+                    '<div style="background: #112240; border: 1px solid #233554; border-radius: 8px; padding: 1.25rem 1.5rem;">'
+                    '<h4 style="color: #64FFDA; margin-top: 0;">Clinical Delay Metric Definitions & Best Practices</h4>'
+                    '<ul style="color: #8892B0; font-size: 0.9rem; line-height: 1.6;">'
+                    '<li><b style="color: #F8FAFC;">Average Waiting Time:</b> Arithmetic mean of elapsed seconds between sequential activity timestamps. Reflects overall departmental transit velocity.</li>'
+                    '<li><b style="color: #F8FAFC;">Median Waiting Time:</b> Robust central tendency metric less sensitive to outlier cases (e.g., weekend delays, ICU holdover).</li>'
+                    '<li><b style="color: #F8FAFC;">Patients Affected:</b> Distinct count of unique <code>case_id</code> patients experiencing the specified transition.</li>'
+                    '<li><b style="color: #F8FAFC;">Rework Cycles:</b> Identification of patients who underwent the exact same clinical procedure multiple times during a single admission.</li>'
+                    '</ul>'
+                    '</div>',
                     unsafe_allow_html=True,
                 )
 
@@ -759,19 +747,17 @@ def main():
                 st.metric("Excluded Records", f"{excl_r:,}")
 
             st.markdown(
-                f"""
-                <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 1.25rem 1.5rem; margin-top: 1rem;">
-                    <div style="font-weight: 700; color: #142B4A; font-size: 0.95rem; margin-bottom: 0.5rem;">
-                        Data Cleaning Audit Metrics
-                    </div>
-                    <ul style="color: #64748B; font-size: 0.88rem; line-height: 1.6; margin: 0; padding-left: 1.25rem;">
-                        <li>Missing Patient / Case Identifiers: <b>{stats.get('missing_case_id', 0):,}</b></li>
-                        <li>Missing Clinical Activity Labels: <b>{stats.get('missing_activity', 0):,}</b></li>
-                        <li>Unparseable or Invalid Timestamps: <b>{stats.get('invalid_timestamp', 0):,}</b></li>
-                        <li>Duplicate Row Entries: <b>{stats.get('duplicate_rows', 0):,}</b></li>
-                    </ul>
-                </div>
-                """,
+                f'<div style="background: #112240; border: 1px solid #233554; border-radius: 8px; padding: 1.25rem 1.5rem; margin-top: 1rem;">'
+                f'<div style="font-weight: 700; color: #64FFDA; font-size: 0.95rem; margin-bottom: 0.5rem;">'
+                f'Data Cleaning Audit Metrics'
+                f'</div>'
+                f'<ul style="color: #8892B0; font-size: 0.88rem; line-height: 1.6; margin: 0; padding-left: 1.25rem;">'
+                f'<li>Missing Patient / Case Identifiers: <b style="color: #F8FAFC;">{stats.get("missing_case_id", 0):,}</b></li>'
+                f'<li>Missing Clinical Activity Labels: <b style="color: #F8FAFC;">{stats.get("missing_activity", 0):,}</b></li>'
+                f'<li>Unparseable or Invalid Timestamps: <b style="color: #F8FAFC;">{stats.get("invalid_timestamp", 0):,}</b></li>'
+                f'<li>Duplicate Row Entries: <b style="color: #F8FAFC;">{stats.get("duplicate_rows", 0):,}</b></li>'
+                f'</ul>'
+                f'</div>',
                 unsafe_allow_html=True,
             )
 
