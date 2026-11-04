@@ -1,0 +1,17 @@
+Activity_Name,Event_Count,Percentage
+Leucocytes,3374,22.21
+CRP,3257,21.44
+LacticAcid,1464,9.64
+Admission NC,1180,7.77
+ER Triage,1052,6.93
+ER Registration,1049,6.91
+ER Sepsis Triage,1048,6.9
+IV Antibiotics,822,5.41
+IV Liquid,752,4.95
+Release A,671,4.42
+Return ER,294,1.94
+Admission IC,117,0.77
+Release B,56,0.37
+Release C,24,0.16
+Release D,24,0.16
+Release E,6,0.04
