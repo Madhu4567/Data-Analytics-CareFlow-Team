@@ -36,6 +36,7 @@ from src.components import (
     render_activity_time_heatmap,
     render_sankey_diagram,
     render_patient_timeline,
+    render_patient_sequence_chain,
     render_duration_distribution_chart,
     render_coming_soon,
     render_dfg_metrics,
@@ -303,9 +304,9 @@ def main():
             )
             render_activity_time_heatmap(filtered_df)
 
-        # Ingestion Hygiene Summary Box
+        # Ingestion Hygiene & Operational Pathway Telemetry Box
         st.markdown("---")
-        st.subheader("🛡️ Data Ingestion & Hygiene Health")
+        st.subheader("🛡️ Data Ingestion & Operational Pathway Telemetry")
         total_cases = filtered_df["case_id"].nunique()
         total_evts = len(filtered_df)
         avg_evts_per_case = (total_evts / total_cases) if total_cases > 0 else 0.0
@@ -322,6 +323,20 @@ def main():
                 "Data Hygiene Rate",
                 f"{((stats.get('valid_rows', total_evts) / stats.get('total_rows', total_evts)) * 100):.1f}% Clean",
             )
+
+        # Operational telemetry row (Phase 4 additional metrics)
+        top_act_str = f"{freq_df.iloc[0]['activity']}" if not freq_df.empty else "N/A"
+        clean_pct = ((stats.get('valid_rows', total_evts) / stats.get('total_rows', total_evts)) * 100) if stats else 100.0
+
+        t1, t2, t3, t4 = st.columns(4)
+        with t1:
+            st.metric("Validated Ingested Records", f"{stats.get('valid_rows', total_evts):,} / {stats.get('total_rows', total_evts):,}")
+        with t2:
+            st.metric("Data Validation Percentage", f"{clean_pct:.1f}%")
+        with t3:
+            st.metric("Primary Clinical Activity", top_act_str)
+        with t4:
+            st.metric("Distinct Pathways Filtered", f"{total_cases:,}")
 
         st.markdown("---")
         st.subheader("📋 Hospital Event Data Preview")
@@ -420,6 +435,9 @@ def main():
                         )
 
                     st.markdown("---")
+                    # Clinical Activity Sequence Flow
+                    render_patient_sequence_chain(patient_records["activity"].tolist())
+
                     # Visual Chronological Timeline
                     render_patient_timeline(patient_records, selected_case)
 
@@ -667,19 +685,53 @@ def main():
             f"across **{filtered_df['case_id'].nunique():,}** patient pathways."
         )
 
-        # Quick keyword filter
-        search_kw = st.text_input(
-            "🔎 Search Records by Patient Case ID or Activity",
-            placeholder="Type patient ID or procedure name to filter instantly...",
-        )
-        display_records = filtered_df
+        # Interactive Filtering & Search Controls (Phase 8)
+        col_exp1, col_exp2, col_exp3 = st.columns([2, 1, 1])
+        with col_exp1:
+            search_kw = st.text_input(
+                "🔎 Search by Patient Case ID or Activity",
+                placeholder="Type patient ID or procedure name to filter...",
+            )
+        with col_exp2:
+            sort_col = st.selectbox(
+                "Sort Table By",
+                options=["timestamp", "case_id", "activity"],
+                index=0,
+            )
+        with col_exp3:
+            sort_order = st.radio(
+                "Order",
+                options=["Ascending", "Descending"],
+                horizontal=True,
+                index=0,
+            )
+
+        # Date range filter if valid timestamps exist
+        display_records = filtered_df.copy()
+        if "timestamp" in display_records.columns and not display_records.empty:
+            min_ts = display_records["timestamp"].min().date()
+            max_ts = display_records["timestamp"].max().date()
+            if min_ts < max_ts:
+                col_d1, col_d2 = st.columns([1, 1])
+                with col_d1:
+                    start_date = st.date_input("Start Date", value=min_ts, min_value=min_ts, max_value=max_ts)
+                with col_d2:
+                    end_date = st.date_input("End Date", value=max_ts, min_value=min_ts, max_value=max_ts)
+                if start_date and end_date and start_date <= end_date:
+                    ts_date = display_records["timestamp"].dt.date
+                    display_records = display_records[(ts_date >= start_date) & (ts_date <= end_date)]
+
         if search_kw:
             kw_mask = (
-                filtered_df["case_id"].str.contains(search_kw, case=False, na=False)
-                | filtered_df["activity"].str.contains(search_kw, case=False, na=False)
+                display_records["case_id"].str.contains(search_kw, case=False, na=False)
+                | display_records["activity"].str.contains(search_kw, case=False, na=False)
             )
-            display_records = filtered_df[kw_mask]
-            st.caption(f"Showing {len(display_records):,} matching records.")
+            display_records = display_records[kw_mask]
+
+        # Apply sorting
+        ascending = (sort_order == "Ascending")
+        display_records = display_records.sort_values(by=sort_col, ascending=ascending).reset_index(drop=True)
+        st.caption(f"Showing **{len(display_records):,}** matching records.")
 
         tab_records, tab_schema, tab_excluded, tab_quality = st.tabs(
             [

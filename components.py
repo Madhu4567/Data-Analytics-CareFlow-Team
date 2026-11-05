@@ -896,6 +896,50 @@ def render_patient_timeline(patient_df: pd.DataFrame, case_id: str):
     st.markdown(timeline_full_html, unsafe_allow_html=True)
 
 
+
+
+def render_patient_sequence_chain(activities: List[str]):
+    """Render a clean horizontal sequence flow chain for a patient care trajectory."""
+    if not activities:
+        return
+
+    chips = []
+    total = len(activities)
+    for idx, act in enumerate(activities):
+        if idx == 0:
+            color = "#0A192F"
+            bg = "#64FFDA"
+            border = "transparent"
+        elif idx == total - 1:
+            color = "#0A192F"
+            bg = "#F8FAFC"
+            border = "transparent"
+        else:
+            color = "#38BDF8"
+            bg = "rgba(56, 189, 248, 0.12)"
+            border = "rgba(56, 189, 248, 0.3)"
+
+        chip = (
+            f'<span style="display: inline-flex; align-items: center; background: {bg}; color: {color}; '
+            f'padding: 0.3rem 0.65rem; border-radius: 6px; font-size: 0.8rem; font-weight: 600; '
+            f'border: 1px solid {border}; white-space: nowrap;">'
+            f'<span style="opacity: 0.75; margin-right: 0.35rem; font-size: 0.72rem;">{idx + 1}.</span> {act}'
+            f'</span>'
+        )
+        chips.append(chip)
+
+    sep = ' <span style="color: #64FFDA; margin: 0 0.35rem; font-weight: 700;">➜</span> '
+    chain_html = (
+        f'<div style="background: #112240; border: 1px solid #233554; border-radius: 8px; padding: 0.85rem 1.15rem; '
+        f'margin: 0.75rem 0 1.25rem 0; overflow-x: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem;">'
+        f'<div style="width: 100%; font-size: 0.75rem; font-weight: 700; color: #8892B0; text-transform: uppercase; '
+        f'letter-spacing: 0.05em; margin-bottom: 0.35rem;">🛤️ Clinical Sequence Flow ({total} Steps)</div>'
+        f'{sep.join(chips)}'
+        f'</div>'
+    )
+    st.markdown(chain_html, unsafe_allow_html=True)
+
+
 def format_elapsed_seconds(seconds: float) -> str:
     """Format duration in seconds into a human-readable string."""
     if seconds <= 0:

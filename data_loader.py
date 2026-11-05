@@ -27,6 +27,7 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
         "case",
         "casenumber",
         "case_no",
+        "caseno",
     ],
     "activity": [
         "activity",
@@ -37,6 +38,8 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
         "eventname",
         "event",
         "task",
+        "procedure",
+        "action",
     ],
     "timestamp": [
         "timestamp",
@@ -45,6 +48,8 @@ COLUMN_ALIASES: Dict[str, List[str]] = {
         "date_time",
         "time",
         "event_time",
+        "eventtime",
+        "date",
     ],
     "resource": [
         "resource",
@@ -190,9 +195,45 @@ def clean_and_validate_event_log(
         "missing_case_id": int(missing_case_id_mask.sum()),
         "missing_activity": int(missing_activity_mask.sum()),
         "invalid_timestamp": int(invalid_ts_mask.sum()),
+        "duplicate_rows": int(clean_df.duplicated().sum()),
     }
 
     return valid_df, excluded_df, stats
+
+
+def format_duration(seconds: float) -> str:
+    """Format duration in seconds into a clean human-readable healthcare string."""
+    if pd.isna(seconds) or seconds <= 0:
+        return "0.0 hrs"
+    days = seconds / 86400.0
+    if days >= 1.0:
+        return f"{days:.1f} days"
+    hours = seconds / 3600.0
+    if hours >= 1.0:
+        return f"{hours:.1f} hrs"
+    minutes = seconds / 60.0
+    return f"{minutes:.1f} mins"
+
+
+def calculate_journey_duration(df: Optional[pd.DataFrame]) -> Tuple[float, str]:
+    """Calculate the average journey duration across all patients.
+
+    For each patient journey (case_id):
+        duration = max(timestamp) - min(timestamp)
+    Returns:
+        (avg_duration_in_seconds, formatted_string_representation)
+    """
+    if df is None or df.empty or "case_id" not in df.columns or "timestamp" not in df.columns:
+        return 0.0, "0.0 hrs"
+
+    grouped = df.groupby("case_id")["timestamp"].agg(["min", "max"])
+    durations = (grouped["max"] - grouped["min"]).dt.total_seconds()
+
+    if durations.empty:
+        return 0.0, "0.0 hrs"
+
+    avg_seconds = float(durations.mean())
+    return avg_seconds, format_duration(avg_seconds)
 
 
 def load_event_log(
@@ -260,18 +301,25 @@ def load_event_log(
     return True, None, valid_df, excluded_df, stats
 
 
-def calculate_metrics(df: Optional[pd.DataFrame]) -> Dict[str, int]:
-    """Calculate core process mining overview metrics."""
+def calculate_metrics(df: Optional[pd.DataFrame]) -> Dict[str, Any]:
+    """Calculate core process mining overview metrics including average journey duration."""
     if df is None or df.empty:
         return {
             "total_patient_journeys": 0,
             "total_events": 0,
             "unique_activities": 0,
+            "avg_journey_duration": "0.0 hrs",
+            "avg_journey_duration_seconds": 0.0,
         }
+
+    avg_seconds, formatted_duration = calculate_journey_duration(df)
+
     return {
         "total_patient_journeys": int(df["case_id"].nunique()),
         "total_events": int(len(df)),
         "unique_activities": int(df["activity"].nunique()),
+        "avg_journey_duration": formatted_duration,
+        "avg_journey_duration_seconds": avg_seconds,
     }
 
 

@@ -27,6 +27,7 @@ from src.components import (
     render_bottleneck_kpis,
     render_bottleneck_highlight_card,
     render_bottleneck_chart,
+    render_patient_sequence_chain,
 )
 
 
@@ -247,3 +248,22 @@ def test_render_bottleneck_chart(sample_bottleneck_summary):
     with patch("streamlit.info") as mock_info:
         render_bottleneck_chart(pd.DataFrame())
         mock_info.assert_called_once()
+
+
+def test_render_patient_sequence_chain():
+    """Verify patient sequence flow chain renders step badges and arrow separators."""
+    with patch("streamlit.markdown") as mock_markdown:
+        render_patient_sequence_chain(["ER Registration", "Triage Assessment", "Blood Draw", "Discharge"])
+        mock_markdown.assert_called_once()
+        html = mock_markdown.call_args[0][0]
+        assert "Clinical Sequence Flow (4 Steps)" in html
+        assert "ER Registration" in html
+        assert "Triage Assessment" in html
+        assert "Blood Draw" in html
+        assert "Discharge" in html
+        assert "➜" in html
+
+    # Empty list test
+    with patch("streamlit.markdown") as mock_markdown_empty:
+        render_patient_sequence_chain([])
+        mock_markdown_empty.assert_not_called()
